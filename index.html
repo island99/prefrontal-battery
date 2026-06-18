@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>前额叶电量表</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root { --accent: #4f46e5; --bg: #f8fafc; --surface: #fff; --border: #f1f5f9; --text: #0f172a; --dim: #64748b; --success: #059669; --danger: #e11d48; --warn: #d97706; }
+body { font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; -webkit-font-smoothing: antialiased; }
+.screen { display: none; min-height: 100vh; padding: 3rem 1.5rem; animation: fadeIn 0.3s; }
+.screen.active { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.container { max-width: 440px; width: 100%; text-align: center; }
+h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.4rem; }
+h2 { font-size: 1.35rem; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 0.6rem; }
+h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 0.4rem; }
+p { color: var(--dim); line-height: 1.65; margin-bottom: 0.8rem; font-size: 0.9rem; }
+.btn { display: inline-block; padding: 0.75rem 2.2rem; background: var(--text); color: #fff; border: none; border-radius: 100px; font-size: 0.9rem; font-weight: 500; cursor: pointer; transition: all 0.15s; letter-spacing: -0.01em; }
+.btn:hover { opacity: 0.85; transform: translateY(-1px); }
+.btn:active { transform: translateY(0); }
+.skip { display: block; margin: 0.6rem auto 0; background: none; border: none; color: #94a3b8; font-size: 0.78rem; cursor: pointer; padding: 0.4rem; }
+.skip:hover { color: var(--dim); }
+
+.form { text-align: left; margin: 1.5rem 0; }
+.field { margin-bottom: 1rem; }
+.field label { display: block; margin-bottom: 0.3rem; font-size: 0.82rem; font-weight: 500; color: var(--dim); }
+.field select, .field input { width: 100%; padding: 0.65rem 0.8rem; background: var(--bg); border: 1.5px solid var(--border); border-radius: 10px; font-size: 0.88rem; color: var(--text); transition: border-color 0.2s; }
+.field select:focus, .field input:focus { outline: none; border-color: var(--accent); }
+
+.slider { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 3px; background: var(--border); outline: none; margin-top: 0.5rem; border: none; padding: 0; }
+.slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); cursor: pointer; box-shadow: 0 2px 6px rgba(79,70,229,0.3); }
+.slider::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); cursor: pointer; border: none; box-shadow: 0 2px 6px rgba(79,70,229,0.3); }
+.field label strong { color: var(--accent); margin-left: 0.3rem; }
+
+.bar { width: 100%; height: 3px; background: var(--border); border-radius: 2px; margin-bottom: 2rem; }
+.bar .fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.4s; }
+
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.8rem; margin: 1rem 0; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 220px; }
+
+.stroop-word { font-size: 3.2rem; font-weight: 800; letter-spacing: -0.02em; }
+.color-opts { display: flex; gap: 12px; margin-top: 1.5rem; }
+.color-dot { width: 48px; height: 48px; border-radius: 50%; border: 2.5px solid transparent; cursor: pointer; transition: all 0.12s; }
+.color-dot:hover { transform: scale(1.15); }
+.color-dot:active { transform: scale(0.95); }
+.color-dot.picked { border-color: var(--text); }
+
+.digit-show { font-size: 3.5rem; font-weight: 800; letter-spacing: 0.4rem; min-height: 4.5rem; display: flex; align-items: center; justify-content: center; }
+.digit-input { width: 100%; padding: 0.7rem; font-size: 1.4rem; text-align: center; letter-spacing: 0.3rem; border: 1.5px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); font-weight: 600; margin-top: 1rem; }
+.digit-input:focus { outline: none; border-color: var(--accent); }
+.keypad { display: grid; grid-template-columns: repeat(5,1fr); gap: 6px; margin-top: 0.6rem; width: 100%; }
+.key { padding: 0.6rem; font-size: 1.05rem; font-weight: 600; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); cursor: pointer; transition: background 0.1s; }
+.key:hover { background: var(--bg); }
+.key:active { background: #e2e8f0; }
+.key.go { background: var(--text); color: #fff; border-color: var(--text); grid-column: span 2; }
+.key.del { color: var(--danger); }
+
+.circle { width: 100px; height: 100px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; font-weight: 700; color: #fff; transition: all 0.15s; }
+
+.stats { display: flex; gap: 1.5rem; justify-content: center; margin-top: 0.8rem; }
+.stat { text-align: center; }
+.stat b { display: block; font-size: 1.2rem; font-weight: 700; }
+.stat small { font-size: 0.7rem; color: #94a3b8; }
+.stat b.good { color: var(--success); }
+.stat b.bad { color: var(--warn); }
+
+.toast { position: fixed; top: 1.2rem; left: 50%; transform: translateX(-50%); padding: 0.4rem 1rem; border-radius: 100px; font-size: 0.8rem; font-weight: 600; z-index: 99; animation: pop 0.25s; }
+@keyframes pop { from { opacity:0; transform: translateX(-50%) scale(0.9); } to { opacity:1; transform: translateX(-50%) scale(1); } }
+.toast.ok { background: #ecfdf5; color: var(--success); }
+.toast.no { background: #fff1f2; color: var(--danger); }
+.toast.info { background: #eef2ff; color: var(--accent); }
+
+.streak-line { font-size: 0.8rem; color: var(--accent); font-weight: 600; margin-top: 0.4rem; min-height: 1.2rem; }
+
+.round { font-size: 0.82rem; color: #94a3b8; margin-bottom: 0.3rem; }
+.badge { display: inline-block; padding: 0.15rem 0.6rem; border-radius: 100px; font-size: 0.72rem; font-weight: 600; background: #eef2ff; color: var(--accent); margin-bottom: 0.5rem; }
+.countdown-num { font-size: 4.5rem; font-weight: 800; color: var(--text); opacity: 0.9; }
+
+/* Results */
+.r-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1.2rem 1.3rem; margin: 0.6rem 0; text-align: left; }
+.r-meter { width: 100%; height: 6px; background: var(--border); border-radius: 3px; margin: 0.4rem 0 0.5rem; overflow: hidden; }
+.r-meter .fill { height: 100%; border-radius: 3px; transition: width 0.8s ease; }
+.r-score { font-size: 3rem; font-weight: 800; text-align: center; letter-spacing: -0.03em; }
+.tag { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 4px; font-size: 0.72rem; margin: 0.1rem; font-weight: 500; }
+.tg { background: #ecfdf5; color: var(--success); }
+.tw { background: #fffbeb; color: var(--warn); }
+.ti { background: #eef2ff; color: var(--accent); }
+.speech { background: var(--bg); border-radius: 12px; padding: 0.9rem 1rem; font-size: 0.85rem; color: var(--dim); line-height: 1.6; margin: 0.5rem 0; font-style: italic; }
+
+canvas { max-width: 100%; }
+
+#bgm-btn { position: fixed; top: 1rem; right: 1rem; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); font-size: 1rem; cursor: pointer; z-index: 50; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+</style>
+</head>
+<body>
+<button id="bgm-btn" onclick="toggleBGM()">🔊</button>
+
+<div id="screen-home" class="screen active">
+  <div class="container">
+    <p style="font-size:2.8rem;margin-bottom:0.3rem;">🧠</p>
+    <h1>前额叶电量表</h1>
+    <p style="font-size:0.92rem;">昨晚熬夜了？来测测今天的大脑还剩多少电<br>结果可能会让你今晚乖乖早睡</p>
+    <div style="text-align:left;margin:1.5rem 0;font-size:0.85rem;color:var(--dim);line-height:2;">
+      <span style="color:var(--text);font-weight:500;">🎨 色词冲突</span> · 抗干扰<br>
+      <span style="color:var(--text);font-weight:500;">🔢 倒序数字</span> · 工作记忆<br>
+      <span style="color:var(--text);font-weight:500;">⚡ 红绿灯</span> · 冲动控制<br>
+      <span style="color:#94a3b8;">约 3-5 分钟</span>
+    </div>
+    <button class="btn" onclick="show('screen-sleep');startBGM();">开始</button>
+  </div>
+</div>
+
+<div id="screen-sleep" class="screen">
+  <div class="container">
+    <h2>睡眠快照</h2>
+    <p>先看看你最近的续航情况</p>
+    <div class="form">
+      <div class="field"><label>年龄段</label><select id="f-age"><option value="child">6-12 岁</option><option value="teen">13-17 岁</option><option value="young-adult" selected>18-25 岁</option><option value="adult">26-40 岁</option><option value="middle">40 岁以上</option></select></div>
+      <div class="field">
+        <label>昨晚睡了多久 <strong id="f-hours-val">7.0 小时</strong></label>
+        <input type="range" id="f-hours" min="3" max="12" step="0.1" value="7" class="slider" oninput="document.getElementById('f-hours-val').textContent=(+this.value).toFixed(1)+' 小时'">
+      </div>
+      <div class="field">
+        <label>最近一周平均 <strong id="f-avg-val">7.0 小时</strong></label>
+        <input type="range" id="f-avg" min="3" max="12" step="0.1" value="7" class="slider" oninput="document.getElementById('f-avg-val').textContent=(+this.value).toFixed(1)+' 小时'">
+      </div>
+      <div class="field"><label>今天起来感觉怎么样</label><select id="f-quality"><option value="5">元气满满</option><option value="4">还不错</option><option value="3" selected>一般般，没什么感觉</option><option value="2">有点昏，没睡够的感觉</option><option value="1">整个人是飘的</option></select></div>
+      <div class="field"><label>昨晚大概几点入睡的</label><select id="f-time"><option value="early">21:00 前 — 养生先锋</option><option value="early2">21:00 - 22:00 — 作息优等生</option><option value="normal" selected>22:00 - 23:00 — 正常选手</option><option value="normal2">23:00 - 0:00 — 差一点点</option><option value="late">0:00 - 1:00 — 夜猫子入门</option><option value="late2">1:00 - 2:00 — 资深夜猫</option><option value="very-late">2:00 - 3:00 — 熬夜冠军</option><option value="extreme">3:00 之后 — 和太阳抢班</option></select></div>
+    </div>
+    <button class="btn" onclick="begin()">继续</button>
+  </div>
+</div>
+
+<div id="screen-stroop-intro" class="screen">
+  <div class="container">
+    <div class="bar"><div class="fill" style="width:8%"></div></div>
+    <h2>🎨 色词冲突</h2>
+    <p>文字说一个颜色，但它自己是另一个颜色<br><strong>选字体真正的颜色</strong>，别被文字骗了</p>
+    <div class="card" style="min-height:140px;">
+      <div style="font-size:2.5rem;font-weight:800;color:#dc2626;">蓝色</div>
+      <p style="margin-top:0.8rem;font-size:0.85rem;">这个字的颜色是红色 → 选红色</p>
+    </div>
+    <p style="font-size:0.82rem;color:#94a3b8;">15 轮 · 又快又准</p>
+    <button class="btn" onclick="stroopStart()">开始</button>
+    <button class="skip" onclick="stroopSkip()">跳过</button>
+  </div>
+</div>
+
+<div id="screen-stroop" class="screen">
+  <div class="container">
+    <div class="bar"><div class="fill" id="s-bar" style="width:10%"></div></div>
+    <div class="round" id="s-round">1 / 15</div>
+    <div class="card">
+      <div class="stroop-word" id="s-word">红色</div>
+      <div class="color-opts" id="s-opts"></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="s-rt">—</b><small>本次ms</small></div>
+      <div class="stat"><b id="s-avg">—</b><small>平均ms</small></div>
+      <div class="stat"><b id="s-acc">—</b><small>正确率</small></div>
+    </div>
+    <div class="streak-line" id="s-streak"></div>
+  </div>
+</div>
+
+<div id="screen-digit-intro" class="screen">
+  <div class="container">
+    <div class="bar"><div class="fill" style="width:36%"></div></div>
+    <h2>🔢 倒序数字</h2>
+    <p>看一串数字，记住后<strong>倒着输入</strong></p>
+    <div class="card" style="min-height:120px;">
+      <p style="margin:0;font-size:0.85rem;color:var(--dim);">看到</p>
+      <div style="font-size:2.2rem;font-weight:800;letter-spacing:0.4rem;margin:0.3rem 0;">3 7 2</div>
+      <p style="margin:0;font-size:0.85rem;">输入 → <strong style="color:var(--accent);">2 7 3</strong></p>
+    </div>
+    <p style="font-size:0.82rem;color:#94a3b8;">从 4 位开始 · 答对加长 · 错 2 次结束</p>
+    <button class="btn" onclick="digitStart()">开始</button>
+    <button class="skip" onclick="digitSkip()">跳过</button>
+  </div>
+</div>
+
+<div id="screen-digit" class="screen">
+  <div class="container">
+    <div class="bar"><div class="fill" id="d-bar" style="width:45%"></div></div>
+    <div class="badge" id="d-badge">4 位</div>
+    <div class="card" id="d-card">
+      <div class="digit-show" id="d-show"></div>
+      <div id="d-input-wrap" style="display:none;width:100%;">
+        <input class="digit-input" id="d-input" type="text" readonly placeholder="倒着输入">
+        <div class="keypad">
+          <div class="key" onclick="dKey(1)">1</div><div class="key" onclick="dKey(2)">2</div><div class="key" onclick="dKey(3)">3</div><div class="key" onclick="dKey(4)">4</div><div class="key" onclick="dKey(5)">5</div>
+          <div class="key" onclick="dKey(6)">6</div><div class="key" onclick="dKey(7)">7</div><div class="key" onclick="dKey(8)">8</div><div class="key" onclick="dKey(9)">9</div><div class="key" onclick="dKey(0)">0</div>
+          <div class="key del" onclick="dDel()">←</div><div class="key go" onclick="dSubmit()">确认</div>
+        </div>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="d-len">4</b><small>位数</small></div>
+      <div class="stat"><b id="d-best">—</b><small>最高</small></div>
+      <div class="stat"><b id="d-pass">0</b><small>通过</small></div>
+    </div>
+    <div class="streak-line" id="d-streak"></div>
+  </div>
+</div>
+
+<div id="screen-gng-intro" class="screen">
+  <div class="container">
+    <div class="bar"><div class="fill" style="width:66%"></div></div>
+    <h2>⚡ 红绿灯</h2>
+    <p><strong>绿色 → 点</strong> &nbsp; <strong>红色 → 忍住</strong><br>管住手比你想象的难</p>
+    <div class="card" style="min-height:100px;flex-direction:row;gap:2rem;">
+      <div style="text-align:center;"><div style="width:44px;height:44px;border-radius:50%;background:var(--success);margin:0 auto;"></div><small style="color:var(--dim);font-size:0.78rem;">点</small></div>
+      <div style="text-align:center;"><div style="width:44px;height:44px;border-radius:50%;background:var(--danger);margin:0 auto;"></div><small style="color:var(--dim);font-size:0.78rem;">忍</small></div>
+    </div>
+    <p style="font-size:0.82rem;color:#94a3b8;">25 轮 · 绿多红少 · 故意让你冲动</p>
+    <button class="btn" onclick="gngStart()">开始</button>
+    <button class="skip" onclick="gngSkip()">跳过</button>
+  </div>
+</div>
+
+<div id="screen-gng" class="screen">
+  <div class="container">
+    <div class="bar"><div class="fill" id="g-bar" style="width:68%"></div></div>
+    <div class="round" id="g-round">1 / 25</div>
+    <div class="card" id="g-area" onclick="gTap()" style="cursor:pointer;min-height:240px;">
+      <div class="circle" id="g-circle" style="background:#e2e8f0;color:#94a3b8;">·</div>
+      <p id="g-hint" style="margin-top:0.8rem;font-size:0.85rem;">等待...</p>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="g-rt">—</b><small>反应ms</small></div>
+      <div class="stat"><b id="g-best">—</b><small>最快</small></div>
+      <div class="stat"><b id="g-ctrl">—</b><small>忍住率</small></div>
+    </div>
+    <div class="streak-line" id="g-streak"></div>
+  </div>
+</div>
+
+<div id="screen-result" class="screen">
+  <div class="container">
+    <p style="font-size:2rem;margin-bottom:0.2rem;" id="r-emoji">🧠</p>
+    <h2 id="r-title">报告出炉</h2>
+    <div class="r-card" style="text-align:center;">
+      <div class="r-score" id="r-total">—</div>
+      <p id="r-comment" style="margin:0;"></p>
+    </div>
+    <div class="r-card"><h3>🎨 抗干扰</h3><div class="r-meter"><div class="fill" id="m-stroop" style="width:0%;background:var(--accent);"></div></div><p id="r-stroop" style="margin:0;font-size:0.83rem;"></p></div>
+    <div class="r-card"><h3>🔢 工作记忆</h3><div class="r-meter"><div class="fill" id="m-digit" style="width:0%;background:var(--success);"></div></div><p id="r-digit" style="margin:0;font-size:0.83rem;"></p></div>
+    <div class="r-card"><h3>⚡ 刹车能力</h3><div class="r-meter"><div class="fill" id="m-gng" style="width:0%;background:var(--warn);"></div></div><p id="r-gng" style="margin:0;font-size:0.83rem;"></p></div>
+    <div class="r-card"><h3>💤 睡眠影响</h3><p id="r-sleep" style="margin:0 0 0.4rem;font-size:0.83rem;"></p><div id="r-tags"></div></div>
+    <div class="r-card"><h3>脑细胞想说</h3><div class="speech" id="r-advice"></div><ul id="r-tips" style="list-style:none;padding:0;margin-top:0.6rem;"></ul></div>
+    <canvas id="radar" width="280" height="280" style="margin:1.2rem auto;display:block;"></canvas>
+    <button class="btn" onclick="location.reload()" style="margin-top:1rem;">再来一次</button>
+    <p style="margin-top:1.2rem;font-size:0.68rem;color:#94a3b8;">仅供科普参考，不是医学诊断。好好睡觉最重要~</p>
+  </div>
+</div>
+
+<div id="screen-cd" class="screen">
+  <div class="container">
+    <div class="countdown-num" id="cd-num">3</div>
+  </div>
+</div>
+
+<script>
+let sleep={}, res={stroop:{},digit:{},gonogo:{}};
+
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');}
+function toast(type,txt){const t=document.createElement('div');t.className='toast '+type;t.textContent=txt;document.body.appendChild(t);setTimeout(()=>t.remove(),700);}
+function cd(cb){show('screen-cd');let n=3;const el=document.getElementById('cd-num');el.textContent=n;const t=setInterval(()=>{n--;if(n<=0){clearInterval(t);cb();}else el.textContent=n;},600);}
+
+function begin(){
+  sleep={age:document.getElementById('f-age').value,hrs:+document.getElementById('f-hours').value,avg:+document.getElementById('f-avg').value,qual:+document.getElementById('f-quality').value,time:document.getElementById('f-time').value};
+  show('screen-stroop-intro');
+}
+
+// STROOP
+const C=[{n:'红色',h:'#dc2626'},{n:'蓝色',h:'#2563eb'},{n:'绿色',h:'#059669'},{n:'黄色',h:'#ca8a04'},{n:'紫色',h:'#7c3aed'}];
+let S={i:0,ok:0,t:0,t0:0,N:15,streak:0,best:9e9};
+
+function stroopStart(){S={i:0,ok:0,t:0,t0:0,N:15,streak:0,best:9e9};cd(()=>{show('screen-stroop');playTrack('stroop');sNext();});}
+function stroopSkip(){res.stroop={skip:1};show('screen-digit-intro');}
+
+function sNext(){
+  if(S.i>=S.N){res.stroop={ok:S.ok,N:S.N,avg:Math.round(S.t/S.N),best:S.best===9e9?0:S.best,acc:S.ok/S.N};show('screen-digit-intro');return;}
+  S.i++;
+  document.getElementById('s-round').textContent=S.i+' / '+S.N;
+  document.getElementById('s-bar').style.width=(8+S.i/S.N*28)+'%';
+  const wi=Math.random()*C.length|0;let ci;if(Math.random()<0.7){do{ci=Math.random()*C.length|0}while(ci===wi);}else ci=wi;
+  document.getElementById('s-word').textContent=C[wi].n;
+  document.getElementById('s-word').style.color=C[ci].h;
+  const el=document.getElementById('s-opts');el.innerHTML='';
+  [...C].sort(()=>Math.random()-0.5).forEach(c=>{const d=document.createElement('div');d.className='color-dot';d.style.background=c.h;d.onclick=()=>sAns(c.h===C[ci].h);el.appendChild(d);});
+  S.t0=Date.now();
+}
+
+function sAns(ok){
+  const rt=Date.now()-S.t0;S.t+=rt;
+  if(ok){S.ok++;S.streak++;S.best=Math.min(S.best,rt);}else S.streak=0;
+  const re=document.getElementById('s-rt');re.textContent=rt;re.className='stat b'+(rt<600?' good':rt>1400?' bad':'');
+  document.getElementById('s-avg').textContent=Math.round(S.t/S.i);
+  document.getElementById('s-acc').textContent=Math.round(S.ok/S.i*100)+'%';
+  const sk=document.getElementById('s-streak');
+  sk.textContent=S.streak>=3?'🔥 ×'+S.streak:'';
+  toast(ok?'ok':'no',ok?(rt<500?'⚡':'✓'):'✗');
+  setTimeout(sNext,250);
+}
+
+// DIGIT
+let D={len:4,seq:[],pass:0,max:0,fail:0};
+
+function digitStart(){D={len:4,seq:[],pass:0,max:0,fail:0};cd(()=>{show('screen-digit');playTrack('digit');dNext();});}
+function digitSkip(){res.digit={skip:1};show('screen-gng-intro');}
+
+function dNext(){
+  document.getElementById('d-input-wrap').style.display='none';
+  document.getElementById('d-input').value='';
+  document.getElementById('d-badge').textContent=D.len+' 位';
+  document.getElementById('d-len').textContent=D.len;
+  const seq=[];while(seq.length<D.len){const d=Math.random()*9+1|0;if(seq[seq.length-1]!==d)seq.push(d);}
+  D.seq=seq;
+  const el=document.getElementById('d-show');el.textContent='';el.style.opacity=1;
+  let i=0;
+  const iv=setInterval(()=>{
+    if(i<seq.length){el.textContent=seq[i];el.style.opacity=1;setTimeout(()=>{el.style.opacity=0.2;},450);i++;}
+    else{clearInterval(iv);el.textContent='?';el.style.opacity=1;document.getElementById('d-input-wrap').style.display='block';}
+  },650);
+}
+
+function dKey(n){const inp=document.getElementById('d-input');if(inp.value.length<D.len)inp.value+=n;}
+function dDel(){const inp=document.getElementById('d-input');inp.value=inp.value.slice(0,-1);}
+function dSubmit(){
+  const v=document.getElementById('d-input').value,exp=D.seq.slice().reverse().join('');
+  if(v.length<D.len)return;
+  if(v===exp){
+    D.pass++;D.max=Math.max(D.max,D.len);D.len++;
+    toast('ok','✓ → '+D.len+'位');
+    document.getElementById('d-best').textContent=D.max;
+    document.getElementById('d-pass').textContent=D.pass;
+    const sk=document.getElementById('d-streak');sk.textContent=D.pass>=2?'连过 '+D.pass+' 轮':'';
+    setTimeout(dNext,500);
+  } else {
+    D.fail++;toast('no','答案: '+exp.split('').join(' '));
+    document.getElementById('d-input').value='';
+    if(D.fail>=2){res.digit={max:D.max,pass:D.pass};toast('info',D.max+'位');setTimeout(()=>show('screen-gng-intro'),800);}
+    else setTimeout(dNext,800);
+  }
+}
+
+// GO/NOGO
+let G={i:0,ok:0,fa:0,miss:0,rt:[],N:25,go:true,t0:0,done:false,to:null,streak:0,nogo:0};
+
+function gngStart(){G={i:0,ok:0,fa:0,miss:0,rt:[],N:25,go:true,t0:0,done:false,to:null,streak:0,nogo:0};cd(()=>{show('screen-gng');playTrack('gonogo');gNext();});}
+function gngSkip(){res.gonogo={skip:1};showResults();}
+
+function gNext(){
+  if(G.i>=G.N){
+    const avg=G.rt.length?Math.round(G.rt.reduce((a,b)=>a+b,0)/G.rt.length):999;
+    const best=G.rt.length?Math.min(...G.rt):999;
+    const goN=G.N-G.nogo;
+    res.gonogo={ok:G.ok,fa:G.fa,miss:G.miss,avg,best,goAcc:goN>0?(goN-G.miss)/goN:0,nogoAcc:G.nogo>0?(G.nogo-G.fa)/G.nogo:0};
+    showResults();return;
+  }
+  G.i++;G.done=false;
+  document.getElementById('g-round').textContent=G.i+' / '+G.N;
+  document.getElementById('g-bar').style.width=(66+G.i/G.N*24)+'%';
+  const c=document.getElementById('g-circle'),h=document.getElementById('g-hint');
+  c.style.background='#e2e8f0';c.textContent='·';c.style.color='#94a3b8';h.textContent='';
+  const delay=500+Math.random()*900;
+  setTimeout(()=>{
+    G.go=Math.random()<0.7;if(!G.go)G.nogo++;
+    c.style.background=G.go?'var(--success)':'var(--danger)';c.style.color='#fff';
+    c.textContent=G.go?'冲':'停';h.textContent=G.go?'快!':'忍!';
+    G.t0=Date.now();
+    G.to=setTimeout(()=>{if(!G.done){if(G.go){G.miss++;G.streak=0;toast('no','慢了');}else{G.ok++;G.streak++;toast('ok','忍住了');}gUpd();setTimeout(gNext,250);}},900);
+  },delay);
+}
+
+function gTap(){
+  if(G.done||!G.t0)return;const rt=Date.now()-G.t0;if(rt<50)return;
+  G.done=true;clearTimeout(G.to);
+  if(G.go){G.ok++;G.rt.push(rt);G.streak++;const re=document.getElementById('g-rt');re.textContent=rt;re.className='stat b'+(rt<280?' good':rt>550?' bad':'');const be=document.getElementById('g-best');if(be.textContent==='—'||rt<+be.textContent)be.textContent=rt;toast('ok',rt<250?'⚡':'✓');}
+  else{G.fa++;G.streak=0;toast('no','手快了');}
+  gUpd();setTimeout(gNext,250);
+}
+
+function gUpd(){
+  const nogoOk=G.nogo-G.fa;document.getElementById('g-ctrl').textContent=G.nogo>0?Math.round(nogoOk/G.nogo*100)+'%':'—';
+  document.getElementById('g-streak').textContent=G.streak>=4?'🔥 ×'+G.streak:'';
+}
+
+// RESULTS
+function showResults(){
+  show('screen-result');playTrack('result');
+  const ss=res.stroop.skip?null:Math.round(res.stroop.acc*60+Math.max(0,(2000-res.stroop.avg)/2000)*40);
+  const ds=res.digit.skip?null:Math.round(Math.min(100,(res.digit.max-2)/7*100));
+  const gs=res.gonogo.skip?null:Math.round(res.gonogo.nogoAcc*50+res.gonogo.goAcc*30+Math.max(0,(800-res.gonogo.avg)/800)*20);
+  const sl=sleepScore();
+  const valid=[ss,ds,gs].filter(x=>x!==null);
+  const avg=valid.length?valid.reduce((a,b)=>a+b,0)/valid.length:50;
+  const total=Math.round(avg*(0.7+sl*0.3/100));
+
+  let em,ti;
+  if(total>=85){em='🤩';ti='脑细胞今天状态拉满';}
+  else if(total>=70){em='😎';ti='不错，脑子清醒';}
+  else if(total>=55){em='🙂';ti='还行，中等水平';}
+  else if(total>=40){em='😪';ti='有点累了';}
+  else{em='😵';ti='脑细胞在求救';}
+  document.getElementById('r-emoji').textContent=em;
+  document.getElementById('r-title').textContent=ti;
+  document.getElementById('r-total').textContent=total+'/100';
+  document.getElementById('r-total').style.color=total>=70?'var(--success)':total>=50?'var(--warn)':'var(--danger)';
+  document.getElementById('r-comment').textContent=total>=75?'继续保持好睡眠!':total>=55?'整体OK，睡眠再好一点会更强。':'睡眠对大脑影响很大，今晚早点休息吧。';
+
+  setTimeout(()=>{document.getElementById('m-stroop').style.width=(ss||0)+'%';document.getElementById('m-digit').style.width=(ds||0)+'%';document.getElementById('m-gng').style.width=(gs||0)+'%';},200);
+
+  document.getElementById('r-stroop').textContent=res.stroop.skip?'未测试':
+    `正确 ${Math.round(res.stroop.acc*100)}% · 均速 ${res.stroop.avg}ms · 最快 ${res.stroop.best}ms`+(ss>=70?' — 抗干扰能力强':' — 容易被干扰');
+  document.getElementById('r-digit').textContent=res.digit.skip?'未测试':
+    `最长 ${res.digit.max} 位 · 通过 ${res.digit.pass} 轮`+(ds>=70?' — 记忆力出色':ds>=40?' — 中等水平':' — 偏弱，睡眠可显著改善');
+  document.getElementById('r-gng').textContent=res.gonogo.skip?'未测试':
+    `忍住 ${Math.round(res.gonogo.nogoAcc*100)}% · 均速 ${res.gonogo.avg}ms · 最快 ${res.gonogo.best}ms`+(gs>=70?' — 自控力强':' — 冲动控制需加强');
+
+  // Sleep
+  const sa=sleepAnalysis();
+  document.getElementById('r-sleep').textContent=sa.text;
+  const te=document.getElementById('r-tags');sa.tags.forEach(t=>{const s=document.createElement('span');s.className='tag '+t.c;s.textContent=t.t;te.appendChild(s);});
+
+  // Advice
+  document.getElementById('r-advice').textContent=brainSays(total,sl);
+  const tips=getTips(ss||50,ds||50,gs||50,sl);
+  const ul=document.getElementById('r-tips');
+  tips.forEach(t=>{const li=document.createElement('li');li.style.cssText='padding:0.35rem 0;color:var(--dim);border-bottom:1px solid var(--border);font-size:0.82rem;';li.textContent=t;ul.appendChild(li);});
+
+  drawRadar(ss||0,ds||0,gs||0,sl);
+}
+
+function sleepScore(){
+  let s=50;const rec={child:10,teen:9,'young-adult':8,adult:7.5,middle:7}[sleep.age]||8;
+  const d=sleep.hrs-rec;
+  if(d>=0)s+=20;else if(d>=-1)s+=10;else if(d>=-2)s-=10;else s-=25;
+  s+=(sleep.qual-3)*10;
+  if(sleep.time==='early'||sleep.time==='early2'||sleep.time==='normal')s+=10;else if(sleep.time==='normal2')s+=5;else if(sleep.time==='late')s-=5;else if(sleep.time==='late2')s-=12;else if(sleep.time==='very-late')s-=18;else s-=25;
+  if(Math.abs(sleep.avg-sleep.hrs)<=0.5)s+=10;else if(Math.abs(sleep.avg-sleep.hrs)>1.5)s-=10;
+  return Math.max(0,Math.min(100,s));
+}
+
+function sleepAnalysis(){
+  const tags=[];const rec={child:10,teen:9,'young-adult':8,adult:7.5,middle:7}[sleep.age]||8;
+  const d=sleep.hrs-rec;let text='';
+  if(d>=0){text=`昨晚 ${sleep.hrs}h，达到推荐(${rec}h)。`;tags.push({t:'充足',c:'tg'});}
+  else if(d>=-1){text=`昨晚 ${sleep.hrs}h，差一点。`;tags.push({t:'略少',c:'tw'});}
+  else{text=`昨晚只睡了 ${sleep.hrs}h，推荐 ${rec}h，脑细胞加班中。`;tags.push({t:'欠睡'+Math.abs(d).toFixed(1)+'h',c:'tw'});}
+  if(sleep.qual>=4)tags.push({t:'质量好',c:'tg'});else if(sleep.qual<=2)tags.push({t:'质量差',c:'tw'});
+  if(sleep.time==='very-late'||sleep.time==='extreme'){text+=' 凌晨入睡，深度睡眠严重缩短。';tags.push({t:'重度晚睡',c:'tw'});}
+  else if(sleep.time==='late'||sleep.time==='late2')tags.push({t:'偏晚',c:'tw'});
+  if(Math.abs(sleep.avg-sleep.hrs)>1.5)tags.push({t:'作息不规律',c:'tw'});else tags.push({t:'规律',c:'tg'});
+  return{text,tags};
+}
+
+function brainSays(total,sl){
+  if(sl>=70&&total>=75)return'"今天精神不错! 继续保持早睡，我会好好报答你的~"';
+  if(sl>=70&&total<60)return'"虽然睡够了但我还是有点迟钝...可能要少刷手机多运动，给我充充氧?"';
+  if(sl<40)return'"求你了，今晚 11 点前放下手机! 每少睡 1 小时，我就要多损失好多细胞...这不是开玩笑。"';
+  if(sl<60)return'"最近睡得不太够，我在透支运行。深度睡眠是我唯一的修复时间，帮帮忙好吗?"';
+  return'"整体还行，但好好休息永远是对我最好的投资。今晚试试早 20 分钟上床?"';
+}
+
+function getTips(s1,s2,s3,sl){
+  const t=[];
+  if(sl<50)t.push('今晚最重要的事：早睡。哪怕提前 20 分钟也有帮助');
+  else if(sl<70)t.push('睡眠还有提升空间，试试固定上床时间');
+  if(s1<60)t.push('抗干扰偏弱——和注意力有关，冥想 5 分钟就有效果');
+  if(s2<60)t.push('工作记忆和深度睡眠关系最大，优先保证睡眠');
+  if(s3<60)t.push('冲动控制需要练习，深呼吸 3 秒再行动');
+  if(sl>=70&&s1>=70&&s2>=70&&s3>=70)t.push('保持目前的状态就很好!');
+  t.push('有氧运动是仅次于睡眠的脑保健品');
+  t.push('睡前 1 小时放下手机 ≈ 多 30 分钟深度睡眠');
+  if(sleep.age==='teen')t.push('前额叶到 25 岁才发育完，现在是最需要睡眠的阶段');
+  return t;
+}
+
+function drawRadar(s1,s2,s3,s4){
+  const cv=document.getElementById('radar'),ctx=cv.getContext('2d'),cx=140,cy=140,r=95;
+  ctx.clearRect(0,0,280,280);
+  const lb=['抗干扰','记忆力','自控力','睡眠'],sc=[s1,s2,s3,s4],ag=lb.map((_,i)=>Math.PI*2*i/4-Math.PI/2);
+  [.25,.5,.75,1].forEach(k=>{ctx.beginPath();ag.forEach((a,i)=>{const x=cx+Math.cos(a)*r*k,y=cy+Math.sin(a)*r*k;i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.closePath();ctx.strokeStyle='#e2e8f0';ctx.stroke();});
+  ag.forEach(a=>{ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);ctx.strokeStyle='#e2e8f0';ctx.stroke();});
+  ctx.beginPath();sc.forEach((s,i)=>{const x=cx+Math.cos(ag[i])*r*(s/100),y=cy+Math.sin(ag[i])*r*(s/100);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});
+  ctx.closePath();ctx.fillStyle='rgba(79,70,229,0.08)';ctx.fill();ctx.strokeStyle='#4f46e5';ctx.lineWidth=2;ctx.stroke();
+  sc.forEach((s,i)=>{const x=cx+Math.cos(ag[i])*r*(s/100),y=cy+Math.sin(ag[i])*r*(s/100);ctx.beginPath();ctx.arc(x,y,3.5,0,Math.PI*2);ctx.fillStyle='#4f46e5';ctx.fill();
+  const lx=cx+Math.cos(ag[i])*(r+16),ly=cy+Math.sin(ag[i])*(r+16);ctx.fillStyle='#64748b';ctx.font='11px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(lb[i],lx,ly);});
+}
+
+// ===== 8-BIT BGM =====
+let bgm={ctx:null,playing:false,gain:null,interval:null,current:''};
+
+function initAudio(){
+  if(!bgm.ctx) bgm.ctx=new(window.AudioContext||window.webkitAudioContext)();
+  if(!bgm.gain){bgm.gain=bgm.ctx.createGain();bgm.gain.gain.value=0.25;bgm.gain.connect(bgm.ctx.destination);}
+}
+
+function playTrack(name){
+  if(bgm.current===name&&bgm.playing)return;
+  stopBGM();
+  initAudio();
+  bgm.playing=true;bgm.current=name;
+  const track=tracks[name];if(!track)return;
+  let step=0;
+  function scheduleBar(){
+    if(!bgm.playing||bgm.current!==name)return;
+    const now=bgm.ctx.currentTime;
+    for(let i=0;i<16;i++){
+      const t=now+i*track.tempo;
+      const mi=(step+i)%track.mel.length;
+      const bi=(step+i)%track.bass.length;
+      const di=(step+i)%track.drums.length;
+      pn(track.mel[mi],track.tempo*0.7,'square',t,0.38);
+      pn(track.bass[bi],track.tempo*1.2,'sawtooth',t,0.18);
+      if(track.arp){const ai=(step+i)%track.arp.length;if(track.arp[ai])pn(track.arp[ai],track.tempo*0.3,'square',t,0.15);}
+      if(track.drums[di])pd(track.drums[di],t);
+      if(track.fx&&track.fx[(step+i)%track.fx.length])pfx(track.fx[(step+i)%track.fx.length],t);
+    }
+    step=(step+16)%track.mel.length;
+  }
+  scheduleBar();
+  bgm.interval=setInterval(scheduleBar,16*track.tempo*1000);
+}
+
+function pn(freq,dur,type,t,vol){
+  if(!freq||!bgm.ctx)return;
+  const o=bgm.ctx.createOscillator(),g=bgm.ctx.createGain();
+  o.type=type;o.frequency.value=freq;
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.01,t+dur);
+  o.connect(g);g.connect(bgm.gain);o.start(t);o.stop(t+dur);
+}
+
+function pd(type,t){
+  if(!bgm.ctx)return;
+  const o=bgm.ctx.createOscillator(),g=bgm.ctx.createGain();
+  if(type===1){
+    o.type='sine';o.frequency.setValueAtTime(300,t);o.frequency.exponentialRampToValueAtTime(50,t+0.06);
+    g.gain.setValueAtTime(0.7,t);g.gain.exponentialRampToValueAtTime(0.01,t+0.07);
+  } else {
+    o.type='square';o.frequency.value=1200;
+    g.gain.setValueAtTime(0.25,t);g.gain.exponentialRampToValueAtTime(0.01,t+0.03);
+  }
+  o.connect(g);g.connect(bgm.gain);o.start(t);o.stop(t+0.08);
+  if(type===2){
+    const buf=bgm.ctx.createBuffer(1,bgm.ctx.sampleRate*0.04,bgm.ctx.sampleRate);
+    const d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    const n=bgm.ctx.createBufferSource();n.buffer=buf;
+    const ng=bgm.ctx.createGain();ng.gain.setValueAtTime(0.35,t);ng.gain.exponentialRampToValueAtTime(0.01,t+0.04);
+    n.connect(ng);ng.connect(bgm.gain);n.start(t);n.stop(t+0.05);
+  }
+}
+
+// Slide/glide effect for extra 魔性
+function pfx(freq,t){
+  if(!freq||!bgm.ctx)return;
+  const o=bgm.ctx.createOscillator(),g=bgm.ctx.createGain();
+  o.type='sawtooth';
+  o.frequency.setValueAtTime(freq*2,t);
+  o.frequency.exponentialRampToValueAtTime(freq,t+0.06);
+  g.gain.setValueAtTime(0.12,t);g.gain.exponentialRampToValueAtTime(0.01,t+0.08);
+  o.connect(g);g.connect(bgm.gain);o.start(t);o.stop(t+0.1);
+}
+
+const tracks={
+  // 首页：洗脑可爱循环，像抖音神曲的8bit版，超短loop不断重复
+  menu:{tempo:0.13,
+    mel:[659,659,784,659,523,523,587,523,659,659,784,880,784,659,784,0,
+         659,659,784,659,523,523,587,523,440,440,523,587,523,440,392,0],
+    bass:[196,196,196,262,196,196,196,262,220,220,220,262,220,220,220,262,
+          196,196,196,262,196,196,196,262,175,175,175,220,175,175,196,196],
+    arp:[1319,0,1047,0,1319,0,1047,0,1319,0,1175,0,1319,0,1175,0,
+         1319,0,1047,0,1319,0,1047,0,1175,0,1047,0,1175,0,1047,0],
+    drums:[1,0,2,0,1,0,2,0,1,0,2,0,1,0,2,1,1,0,2,0,1,0,2,0,1,0,2,0,1,1,2,1],
+    fx:[0,0,0,0,0,0,0,659,0,0,0,0,0,0,0,1318,0,0,0,0,0,0,0,659,0,0,0,0,0,0,0,880]},
+
+  // 色词：极速魔性，不断上下行的音阶跑动，像疯狂打字机
+  stroop:{tempo:0.08,
+    mel:[784,880,784,659,784,880,988,880,784,880,784,659,523,659,784,0,
+         784,880,784,659,784,880,988,1047,988,880,784,659,784,880,784,0],
+    bass:[262,262,262,262,262,262,262,262,220,220,220,220,220,220,220,220,
+          262,262,262,262,262,262,262,262,196,196,196,196,196,196,196,196],
+    arp:[1568,0,1568,0,1760,0,1760,0,1568,0,1568,0,1319,0,1319,0,
+         1568,0,1568,0,1760,0,1760,0,1976,0,1760,0,1568,0,1319,0],
+    drums:[1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,2,2],
+    fx:[0,0,0,0,1568,0,0,0,0,0,0,0,1760,0,0,0,0,0,0,0,1568,0,0,0,0,0,0,0,1976,0,0,0]},
+
+  // 倒序数字：神秘紧张，不断重复的短riff+诡异滑音
+  digit:{tempo:0.12,
+    mel:[392,523,494,392,0,392,523,587,392,523,494,392,0,330,392,0,
+         392,523,494,392,0,392,587,659,587,523,494,392,0,330,294,0],
+    bass:[196,196,196,196,196,196,196,196,165,165,165,165,165,165,165,165,
+          196,196,196,196,196,196,196,196,175,175,175,175,131,131,131,131],
+    arp:[0,0,784,0,0,0,784,0,0,0,659,0,0,0,784,0,
+         0,0,784,0,0,0,880,0,0,0,784,0,0,0,659,0],
+    drums:[1,0,0,2,0,0,1,0,0,2,0,1,0,0,2,0,1,0,0,2,0,0,1,0,0,2,0,1,0,0,2,0],
+    fx:[784,0,0,0,0,0,0,0,659,0,0,0,0,0,0,0,784,0,0,0,0,0,0,0,880,0,0,0,0,0,0,0]},
+
+  // 红绿灯：最癫最上头，密集鼓点+不断加速感的旋律loop
+  gonogo:{tempo:0.07,
+    mel:[784,784,0,784,880,0,784,0,784,784,0,784,988,0,880,0,
+         784,784,0,784,880,0,988,0,1047,988,880,784,880,784,659,0],
+    bass:[262,0,262,0,262,0,262,0,220,0,220,0,220,0,220,0,
+          262,0,262,0,262,0,262,0,196,0,196,0,196,0,196,0],
+    arp:[1568,1568,0,1568,1760,0,1568,0,1568,1568,0,1568,1976,0,1760,0,
+         1568,1568,0,1568,1760,0,1976,0,2093,1976,1760,1568,1760,1568,1319,0],
+    drums:[1,2,1,2,1,2,1,2,1,2,1,2,1,2,2,2,1,2,1,2,1,2,1,2,1,2,1,2,2,2,2,2],
+    fx:[0,0,0,1568,0,0,0,0,0,0,0,1760,0,0,0,0,0,0,0,1568,0,0,0,0,0,0,0,1976,0,0,0,0]},
+
+  // 结果：魔性胜利曲，上行大跳+重拍
+  result:{tempo:0.14,
+    mel:[523,0,784,0,1047,0,784,523,659,0,880,0,1175,0,880,659,
+         523,0,784,0,1047,1175,1319,1047,784,659,784,1047,784,659,523,0],
+    bass:[262,262,262,262,262,262,262,262,220,220,220,220,220,220,220,220,
+          262,262,262,262,262,262,262,262,196,196,196,196,131,131,196,196],
+    arp:[0,1568,0,1568,0,2093,0,1568,0,1760,0,1760,0,2349,0,1760,
+         0,1568,0,1568,0,2093,0,2637,0,1568,0,2093,0,1568,0,1047],
+    drums:[1,0,0,0,2,0,0,1,1,0,0,0,2,0,0,1,1,0,0,0,2,0,1,0,1,0,2,0,1,1,2,2],
+    fx:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2093,0,0,0,0,0,2637,0,0,0]}
+};
+
+function startBGM(){playTrack('menu');}
+
+function stopBGM(){
+  bgm.playing=false;bgm.current='';
+  if(bgm.interval){clearInterval(bgm.interval);bgm.interval=null;}
+}
+
+function toggleBGM(){
+  if(bgm.playing){stopBGM();document.getElementById('bgm-btn').textContent='🔇';}
+  else{startBGM();document.getElementById('bgm-btn').textContent='🔊';}
+}
+</script>
+</body>
+</html>

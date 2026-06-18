@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1600, initial-scale=1">
+  <title>前额叶电量表 X Launch Poster</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 1600px;
+      height: 900px;
+      margin: 0;
+      overflow: hidden;
+      background: #fff;
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+
+    .poster {
+      position: relative;
+      width: 1600px;
+      height: 900px;
+      overflow: hidden;
+      background: #fff;
+    }
+
+    .brain {
+      position: absolute;
+      width: 84px;
+      height: 84px;
+      display: grid;
+      place-items: center;
+      font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+      font-size: 58px;
+      line-height: 1;
+      transform: translate(-50%, -50%) rotate(var(--r));
+      opacity: 0.92;
+    }
+
+    .brain::after {
+      content: "🧠";
+      filter: saturate(1.5) hue-rotate(318deg);
+    }
+
+    .content {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: 0.92fr 1.08fr;
+      align-items: center;
+      gap: 44px;
+      padding: 82px 92px;
+    }
+
+    .copy {
+      position: relative;
+      z-index: 2;
+      padding: 48px 0 48px 28px;
+    }
+
+    .kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      height: 46px;
+      padding: 0 22px;
+      border-radius: 999px;
+      background: #ff4f96;
+      color: #fff;
+      font-size: 24px;
+      font-weight: 900;
+    }
+
+    h1 {
+      margin: 34px 0 24px;
+      color: #090909;
+      font-size: 102px;
+      line-height: 1.02;
+      font-weight: 950;
+      letter-spacing: 0;
+      text-shadow: 0 8px 0 rgba(255, 79, 150, 0.16);
+    }
+
+    .subtitle {
+      margin: 0;
+      color: #111;
+      font-size: 42px;
+      line-height: 1.22;
+      font-weight: 900;
+      letter-spacing: 0;
+    }
+
+    .note {
+      margin-top: 34px;
+      color: #ff3f8a;
+      font-size: 30px;
+      line-height: 1.35;
+      font-weight: 850;
+    }
+
+    .cover-card {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      aspect-ratio: 1404 / 1280;
+      border-radius: 42px;
+      overflow: hidden;
+      box-shadow: 0 30px 80px rgba(255, 79, 150, 0.24), 0 0 0 8px #fff, 0 0 0 12px rgba(255, 79, 150, 0.18);
+      transform: rotate(1.4deg);
+      background: #fff;
+    }
+
+    .cover-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <main class="poster">
+    <div id="pattern" aria-hidden="true"></div>
+    <section class="content">
+      <div class="copy">
+        <div class="kicker">浏览器小游戏</div>
+        <h1>前额叶<br>电量表</h1>
+        <p class="subtitle">3 分钟测测<br>今天的大脑还剩多少电</p>
+        <p class="note">熬夜后、午休前、开会前，先看一眼脑子电量。</p>
+      </div>
+      <figure class="cover-card">
+        <img src="assets/cover.jpg" alt="前额叶电量表封面">
+      </figure>
+    </section>
+  </main>
+
+  <script>
+    const pattern = document.getElementById("pattern");
+    const rotations = [-8, 4, -3, 7, -5, 2];
+
+    for (let y = -10, row = 0; y < 950; y += 112, row += 1) {
+      for (let x = -8 + (row % 2) * 58, col = 0; x < 1660; x += 116, col += 1) {
+        const brain = document.createElement("span");
+        brain.className = "brain";
+        brain.style.left = `${x + 42}px`;
+        brain.style.top = `${y + 42}px`;
+        brain.style.setProperty("--r", `${rotations[(row + col) % rotations.length]}deg`);
+        pattern.appendChild(brain);
+      }
+    }
+  </script>
+</body>
+</html>
